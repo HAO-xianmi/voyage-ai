@@ -1,0 +1,3624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voyage · 你的 AI 旅伴</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Palette — warm editorial */
+  --paper: #f5f1ea;
+  --paper-2: #efe9df;
+  --card: #fbf8f3;
+  --ink: #1d1a16;
+  --ink-2: #4a463f;
+  --ink-3: #8a847a;
+  --ink-4: #b8b1a4;
+  --line: #e1d9cc;
+  --line-soft: #ebe3d5;
+
+  /* Single restrained accent — clay terracotta */
+  --accent: #b8553a;
+  --accent-soft: #e7cdc0;
+  --accent-bg: #f3e3d9;
+
+  /* Misc */
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --dur: 240ms;
+  --shadow-sm: 0 1px 2px rgba(46, 36, 22, 0.04), 0 1px 6px rgba(46, 36, 22, 0.04);
+  --shadow: 0 2px 8px rgba(46, 36, 22, 0.05), 0 12px 32px rgba(46, 36, 22, 0.06);
+  --shadow-lg: 0 30px 60px rgba(46, 36, 22, 0.12);
+
+  --serif: "Fraunces", "Songti SC", "STSong", Georgia, serif;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --left-w: 260px;
+  --right-w: 360px;
+  --map-h: 280px;
+  --chat-h: 45fr;
+  --cost-h: 25fr;
+  --journal-h: 30fr;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+body {
+  background:
+    radial-gradient(900px 600px at 80% -10%, rgba(184, 85, 58, 0.05), transparent 60%),
+    radial-gradient(700px 500px at -10% 110%, rgba(184, 85, 58, 0.03), transparent 60%),
+    var(--paper);
+  animation: pageFadeIn 480ms var(--ease);
+}
+
+@keyframes pageFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+::selection { background: var(--accent-bg); color: var(--ink); }
+
+/* ============ Layout ============ */
+.app {
+  display: grid;
+  grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-w);
+  height: 100vh;
+  position: relative;
+}
+
+.col { height: 100vh; overflow: hidden; position: relative; min-width: 0; }
+.col-scroll {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-4) transparent;
+}
+.col-scroll::-webkit-scrollbar { width: 6px; }
+.col-scroll::-webkit-scrollbar-thumb { background: var(--ink-4); border-radius: 4px; }
+
+.resizer {
+  position: relative;
+  flex-shrink: 0;
+  background: transparent;
+  z-index: 80;
+  transition: background var(--dur) var(--ease);
+}
+.resizer::before {
+  content: "";
+  position: absolute;
+  background: var(--line);
+  transition: all var(--dur) var(--ease);
+}
+.col-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  cursor: col-resize;
+}
+.col-resizer::before {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+}
+.left-resizer {
+  left: var(--left-w);
+  transform: translateX(-2px);
+}
+.right-resizer {
+  left: calc(100% - var(--right-w) - 2px);
+}
+.row-resizer {
+  width: 100%;
+  height: 4px;
+  cursor: row-resize;
+}
+.row-resizer::before {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  transform: translateY(-50%);
+}
+.resizer:hover::before,
+.resizer.dragging::before {
+  background: var(--accent);
+}
+.col-resizer:hover::before,
+.col-resizer.dragging::before {
+  width: 4px;
+}
+.row-resizer:hover::before,
+.row-resizer.dragging::before {
+  height: 4px;
+}
+.resizer.dragging {
+  background: var(--accent-bg);
+}
+
+/* ============ Left ============ */
+.left { border-right: 1px solid var(--line); }
+.left .col-scroll { padding: 32px 28px 100px; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 36px;
+}
+.brand .mark {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  display: grid; place-items: center;
+  color: var(--paper);
+  flex-shrink: 0;
+}
+.brand h1 {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+.brand p {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-top: 4px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-family: var(--mono);
+}
+
+/* Section number labels */
+.section-num {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  letter-spacing: 0.12em;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.section-num .hint { color: var(--ink-4); text-transform: none; }
+
+.field { margin-bottom: 26px; }
+
+.field-label {
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--ink);
+  margin-bottom: 10px;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+
+/* Underlined input */
+.under-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0 10px;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  transition: border-color var(--dur) var(--ease);
+  outline: none;
+}
+.under-input::placeholder { color: var(--ink-4); font-style: italic; }
+.under-input:focus { border-bottom-color: var(--accent); }
+
+.date-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0 10px;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--ink-2);
+  outline: none;
+  font-feature-settings: "tnum";
+}
+.date-input:focus { border-bottom-color: var(--accent); }
+
+/* Slider */
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.slider {
+  -webkit-appearance: none; appearance: none;
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  outline: none;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+  transition: transform var(--dur) var(--ease);
+}
+.slider::-webkit-slider-thumb:hover { transform: scale(1.2); background: var(--accent); border-color: var(--accent); }
+.slider::-moz-range-thumb {
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+}
+.slider-value {
+  font-family: var(--serif);
+  font-size: 18px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  min-width: 56px;
+  text-align: right;
+}
+.slider-value small { font-family: var(--sans); font-size: 11px; color: var(--ink-3); margin-left: 3px; letter-spacing: 0.04em; }
+
+/* Stepper */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+.stepper button {
+  width: 32px; height: 32px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 16px;
+  cursor: pointer;
+  transition: all var(--dur) var(--ease);
+  font-family: var(--sans);
+}
+.stepper button:first-child { border-radius: 50% 0 0 50%; }
+.stepper button:last-child { border-radius: 0 50% 50% 0; border-left: none; }
+.stepper button:hover { border-color: var(--ink); color: var(--ink); }
+.stepper button:active { background: var(--paper-2); }
+.stepper button:disabled { color: var(--ink-4); cursor: not-allowed; }
+.stepper .count {
+  font-family: var(--serif);
+  font-size: 18px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  min-width: 56px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  height: 32px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+}
+.stepper .count small { font-family: var(--sans); font-size: 11px; color: var(--ink-3); margin-left: 3px; }
+
+/* Budget pills - segmented */
+.segment {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--card);
+}
+.segment button {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--line);
+  color: var(--ink-2);
+  padding: 9px 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all var(--dur) var(--ease);
+  font-family: var(--sans);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.segment button:last-child { border-right: none; }
+.segment button:hover { color: var(--ink); background: var(--paper-2); }
+.segment button.active {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 500;
+}
+
+/* Style tags - minimal pill */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tag {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all var(--dur) var(--ease);
+  font-family: var(--sans);
+  font-weight: 500;
+}
+.tag:hover { border-color: var(--ink-3); color: var(--ink); }
+.tag.active {
+  background: var(--accent-bg);
+  border-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* CTA */
+.cta {
+  width: 100%;
+  margin-top: 32px;
+  padding: 16px 18px;
+  border: none;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all var(--dur) var(--ease);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.cta:hover { background: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+.cta:active { transform: translateY(0); }
+.cta:disabled { opacity: 0.7; cursor: not-allowed; }
+
+.cta .ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.3);
+  pointer-events: none;
+  transform: scale(0);
+  animation: ripple 600ms var(--ease);
+}
+@keyframes ripple { to { transform: scale(4); opacity: 0; } }
+
+.cta .spinner {
+  width: 14px; height: 14px;
+  border: 1.5px solid rgba(255,255,255,0.3);
+  border-top-color: var(--paper);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.foot-tip {
+  margin-top: 16px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+  text-align: center;
+  letter-spacing: 0.04em;
+  line-height: 1.7;
+}
+
+/* ============ Center ============ */
+.center { background: var(--paper); }
+.center .col-scroll {
+  padding: 40px 48px 56px;
+  overflow: hidden;
+}
+#centerContent {
+  height: 100%;
+  min-height: 0;
+}
+#centerContent.itinerary-layout {
+  display: flex;
+  flex-direction: column;
+}
+.itinerary-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 16px 80px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-4) transparent;
+}
+.itinerary-scroll::-webkit-scrollbar { width: 6px; }
+.itinerary-scroll::-webkit-scrollbar-thumb { background: var(--ink-4); border-radius: 4px; }
+
+/* Empty */
+.empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 24px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.empty .eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.empty .eyebrow::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.empty h2 {
+  font-family: var(--serif);
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: 28px;
+  font-variation-settings: "opsz" 144;
+}
+.empty h2 em {
+  font-style: italic;
+  color: var(--accent);
+  font-weight: 400;
+}
+.empty p {
+  font-size: 15px;
+  color: var(--ink-2);
+  line-height: 1.7;
+  max-width: 420px;
+  margin-bottom: 40px;
+}
+.empty .balloon-wrap {
+  margin: 32px 0;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 24px;
+}
+.empty .balloon {
+  width: 84px; height: 110px;
+  animation: floatY 6s ease-in-out infinite;
+}
+@keyframes floatY {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-8px) rotate(1deg); }
+}
+.empty .balloon-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+}
+.empty .balloon-meta strong { color: var(--ink); font-weight: 500; }
+
+/* Itinerary */
+.itin-header {
+  margin-bottom: 56px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid var(--line);
+}
+.itin-header .eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.itin-header h2 {
+  font-family: var(--serif);
+  font-size: 72px;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  margin-bottom: 20px;
+  font-variation-settings: "opsz" 144;
+}
+.itin-header .subtitle {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 20px;
+  color: var(--ink-2);
+  font-weight: 400;
+  margin-bottom: 24px;
+  letter-spacing: -0.005em;
+}
+.itin-meta {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.itin-stats {
+  display: flex;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat .label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.stat .value {
+  font-family: var(--serif);
+  font-size: 18px;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.itin-actions {
+  display: flex;
+  gap: 8px;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--dur) var(--ease);
+  font-family: var(--sans);
+}
+.icon-btn:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); transform: translateY(-1px); }
+
+/* Day group — editorial */
+.day-group {
+  margin-bottom: 56px;
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 32px;
+  align-items: start;
+}
+.day-aside { position: sticky; top: 32px; }
+.day-num {
+  font-family: var(--serif);
+  font-size: 64px;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--accent);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  margin-bottom: 6px;
+  font-variation-settings: "opsz" 144;
+}
+.day-num small {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-top: 4px;
+  font-style: normal;
+}
+.day-date {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+}
+.day-theme {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-style: italic;
+  color: var(--ink-2);
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+}
+
+.day-places {
+  border-left: 1px solid var(--line);
+  padding-left: 32px;
+}
+
+/* Place card */
+.place {
+  position: relative;
+  padding: 22px 0 22px 0;
+  cursor: pointer;
+  transition: all var(--dur) var(--ease);
+  opacity: 0;
+  transform: translateY(20px);
+  animation: fadeUp 500ms var(--ease) forwards;
+  border-bottom: 1px solid var(--line-soft);
+}
+.place:last-child { border-bottom: none; }
+@keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+
+.place::before {
+  content: "";
+  position: absolute;
+  left: -38px;
+  top: 30px;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1.5px solid var(--ink-3);
+  transition: all var(--dur) var(--ease);
+}
+.place:hover::before { background: var(--accent); border-color: var(--accent); transform: scale(1.2); }
+.place:hover .edit-icon { opacity: 1; }
+.place:hover .place-name { color: var(--accent); }
+
+.place-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.seq {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  letter-spacing: 0.08em;
+  padding-top: 4px;
+  flex-shrink: 0;
+  width: 28px;
+}
+.place-body { flex: 1; min-width: 0; }
+.place-name {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  margin-bottom: 6px;
+  line-height: 1.2;
+  transition: color var(--dur) var(--ease);
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.place-reason {
+  font-size: 14px;
+  color: var(--ink-2);
+  line-height: 1.65;
+  max-width: 540px;
+}
+.dur-badge {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+.tip {
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: var(--accent-bg);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.6;
+  display: none;
+  border-left: 2px solid var(--accent);
+}
+.tip strong { color: var(--accent); font-weight: 600; font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; display: block; margin-bottom: 4px; }
+.place.expanded .tip { display: block; animation: slideIn 300ms var(--ease); }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+.edit-icon {
+  position: absolute;
+  top: 22px; right: 0;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink-3);
+  display: grid; place-items: center;
+  cursor: pointer;
+}
+.edit-icon:hover { color: var(--accent); border-color: var(--accent); }
+
+/* Transport bar */
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 0 -33px;
+  padding: 6px 0 6px 33px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+  position: relative;
+}
+.transport::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  width: 14px;
+  height: 1px;
+  background: var(--ink-4);
+}
+.transport .ic { font-size: 14px; }
+
+/* Skeleton */
+.skel {
+  background: linear-gradient(90deg, var(--paper-2) 0%, var(--card) 50%, var(--paper-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s linear infinite;
+  border-radius: 6px;
+}
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skel-line { height: 14px; margin-bottom: 8px; }
+
+/* ============ Right ============ */
+.right {
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+  display: grid;
+  grid-template-rows: minmax(100px, var(--chat-h)) 4px minmax(100px, var(--cost-h)) 4px minmax(100px, var(--journal-h));
+  min-height: 0;
+}
+.right-top {
+  display: flex;
+  flex-direction: column;
+  min-height: 100px;
+  overflow: hidden;
+}
+.cost-estimate {
+  background: var(--paper-2);
+  padding: 16px 22px;
+  font-size: 13px;
+  position: relative;
+  min-height: 100px;
+  overflow-y: auto;
+}
+.cost-estimate-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.cost-estimate-head h3 {
+  font-family: var(--serif);
+  font-size: 16px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cost-summary {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.cost-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cost-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cost-item-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.cost-item-val {
+  font-weight: 500;
+}
+.cost-total {
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  font-size: 14px;
+}
+.cost-disclaimer {
+  font-size: 11px;
+  color: var(--ink-3);
+  text-align: right;
+  margin-top: 8px;
+}
+.refresh-cost-btn {
+  background: none;
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.2s ease;
+}
+.refresh-cost-btn:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+
+.right-bottom {
+  display: flex;
+  flex-direction: column;
+  min-height: 100px;
+  overflow: hidden;
+}
+
+/* Chat header */
+.chat-head {
+  padding: 22px 22px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.chat-avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  display: grid; place-items: center;
+  flex-shrink: 0;
+  color: var(--paper);
+}
+.chat-info { flex: 1; min-width: 0; }
+.chat-name {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.online-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #5a8a4a;
+  box-shadow: 0 0 0 3px rgba(90, 138, 74, 0.16);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(90, 138, 74, 0.16); }
+  50% { box-shadow: 0 0 0 6px rgba(90, 138, 74, 0); }
+}
+.chat-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  margin-top: 3px;
+  letter-spacing: 0.06em;
+}
+
+/* Chat body */
+.chat-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+}
+.chat-body::-webkit-scrollbar { width: 4px; }
+.chat-body::-webkit-scrollbar-thumb { background: var(--ink-4); border-radius: 4px; }
+
+.msg {
+  max-width: 85%;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  border-radius: 14px;
+  word-wrap: break-word;
+  animation: msgIn 280ms var(--ease);
+}
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.msg.ai {
+  align-self: flex-start;
+  background: var(--card);
+  color: var(--ink);
+  border-bottom-left-radius: 4px;
+  border: 1px solid var(--line-soft);
+}
+.msg.user {
+  align-self: flex-end;
+  background: var(--ink);
+  color: var(--paper);
+  border-bottom-right-radius: 4px;
+}
+
+.typing { display: inline-flex; gap: 4px; padding: 4px 0; }
+.typing span {
+  width: 6px; height: 6px;
+  background: var(--ink-3);
+  border-radius: 50%;
+  animation: bounce 1.2s infinite;
+}
+.typing span:nth-child(2) { animation-delay: 0.15s; }
+.typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-5px); opacity: 1; }
+}
+
+/* Chips */
+.chips {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 22px;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  border-radius: 999px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all var(--dur) var(--ease);
+  font-family: var(--sans);
+  white-space: nowrap;
+}
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Input */
+.chat-input-row, .journal-input-row {
+  flex-shrink: 0;
+  padding: 10px 22px 18px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--line-soft);
+}
+.chat-input, .journal-input {
+  flex: 1;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-family: var(--sans);
+  transition: all var(--dur) var(--ease);
+  outline: none;
+}
+.chat-input::placeholder, .journal-input::placeholder { color: var(--ink-4); }
+.chat-input:focus, .journal-input:focus {
+  border-color: var(--accent);
+  background: var(--paper);
+}
+.send-btn {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: none;
+  color: var(--paper);
+  cursor: pointer;
+  display: grid; place-items: center;
+  transition: all var(--dur) var(--ease);
+  flex-shrink: 0;
+}
+.send-btn:hover { background: var(--accent); transform: translateY(-2px); }
+.send-btn:active { transform: translateY(0); }
+.send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* Journal */
+.journal-head {
+  padding: 22px 22px 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.journal-head h3 {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+.journal-head .date {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  letter-spacing: 0.06em;
+}
+
+.journal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px 8px;
+  scrollbar-width: thin;
+}
+.journal-body::-webkit-scrollbar { width: 4px; }
+.journal-body::-webkit-scrollbar-thumb { background: var(--ink-4); border-radius: 4px; }
+
+.timeline {
+  position: relative;
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+.j-entry {
+  position: relative;
+  padding-bottom: 18px;
+  animation: slideDown 320ms var(--ease);
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.delete-journal-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink-3);
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+.delete-journal-btn:hover {
+  color: #e53e3e;
+  border-color: #e53e3e;
+}
+.j-entry:hover .delete-journal-btn,
+.j-entry:focus .delete-journal-btn {
+  display: flex;
+}
+.j-entry::before {
+  content: "";
+  position: absolute;
+  left: -25px;
+  top: 5px;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.j-entry.placeholder::before {
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--ink-4);
+}
+.j-time {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+.j-content {
+  font-family: var(--serif);
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.55;
+  margin-bottom: 6px;
+  letter-spacing: -0.003em;
+}
+.j-entry.placeholder .j-content { color: var(--ink-3); font-style: italic; }
+.j-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+.j-loc::before {
+  content: "";
+  width: 4px; height: 4px;
+  background: var(--ink-4);
+  border-radius: 50%;
+}
+
+/* Toast */
+.toast-container {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 100;
+  pointer-events: none;
+}
+.toast {
+  background: var(--ink);
+  border-left: 3px solid var(--accent);
+  padding: 14px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--paper);
+  box-shadow: var(--shadow-lg);
+  animation: toastIn 280ms var(--ease), toastOut 280ms var(--ease) 2.7s forwards;
+  max-width: 280px;
+  pointer-events: auto;
+}
+@keyframes toastIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes toastOut { to { transform: translateX(120%); opacity: 0; } }
+
+/* Mobile tabs */
+.mobile-tabs {
+  display: none;
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: rgba(245, 241, 234, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--line);
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  z-index: 50;
+}
+.mobile-tabs ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.mobile-tabs li {
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 4px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: color var(--dur) var(--ease);
+}
+.mobile-tabs li .ic { font-size: 18px; display: block; margin-bottom: 4px; }
+.mobile-tabs li.active { color: var(--accent); }
+
+/* Drawer toggle */
+.drawer-toggle {
+  display: none;
+  position: fixed;
+  top: 18px; left: 18px;
+  z-index: 60;
+  width: 40px; height: 40px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+.scrim {
+  position: fixed; inset: 0;
+  background: rgba(29, 26, 22, 0.4);
+  z-index: 65;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur) var(--ease);
+}
+.scrim.show { opacity: 1; pointer-events: auto; }
+
+/* Responsive */
+@media (max-width: 1180px) {
+  .center .col-scroll { padding: 40px 36px 48px; }
+  .itin-header h2 { font-size: 56px; }
+  .day-group { grid-template-columns: 90px 1fr; gap: 24px; }
+  .day-num { font-size: 52px; }
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .app { grid-template-columns: minmax(0, 1fr) var(--right-w); }
+  .left-resizer { display: none; }
+  .left {
+    position: fixed;
+    top: 0; bottom: 0; left: 0;
+    width: 320px;
+    z-index: 70;
+    background: var(--paper);
+    transform: translateX(-100%);
+    transition: transform var(--dur) var(--ease);
+  }
+  .left.open { transform: translateX(0); box-shadow: var(--shadow-lg); }
+  .drawer-toggle { display: grid; place-items: center; }
+}
+
+@media (max-width: 768px) {
+  .app { grid-template-columns: 1fr; }
+  .left, .right-top, .right-bottom, .cost-estimate, .resizer { display: none; }
+  .right { border: none; }
+  .mobile-tabs { display: block; }
+  .center .col-scroll {
+    padding: 70px 24px 90px;
+    overflow-y: auto;
+  }
+  #centerContent {
+    height: auto;
+    min-height: 100%;
+  }
+  #centerContent.itinerary-layout {
+    display: block;
+  }
+  .itinerary-scroll {
+    overflow: visible;
+    padding: 0;
+  }
+  .itin-header h2 { font-size: 44px; }
+  .day-group { grid-template-columns: 1fr; gap: 12px; }
+  .day-aside { position: static; }
+  .day-num { font-size: 44px; }
+  .day-places { padding-left: 24px; }
+
+  body.tab-chat .center { display: none; }
+  body.tab-chat .right { display: flex; }
+  body.tab-chat .right-top { display: flex; flex: 1; }
+  body.tab-chat .right-bottom, body.tab-chat .cost-estimate { display: none; }
+
+  body.tab-journal .center { display: none; }
+  body.tab-journal .right { display: flex; }
+  body.tab-journal .right-bottom { display: flex; flex: 1; }
+  body.tab-journal .right-top, body.tab-journal .cost-estimate { display: none; }
+
+  .left.mobile-open {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: var(--paper);
+  }
+}
+
+/* Map specific styles */
+#mapWrap {
+  width: 100%;
+  height: var(--map-h);
+  flex: 0 0 var(--map-h);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 0;
+  position: relative;
+  box-shadow: var(--shadow-sm);
+  background: var(--paper-2);
+  transition: height 0.3s var(--ease), flex-basis 0.3s var(--ease), margin-bottom 0.3s var(--ease);
+}
+#mapWrap.collapsed {
+  height: 0;
+  flex-basis: 0;
+  margin-bottom: 0;
+}
+.map-row-resizer {
+  margin: 12px 0 0;
+}
+#mobileMapToggleBtn {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 12px 24px;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  min-width: 120px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#map {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+.map-overlay {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  background: var(--card);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-day-tabs {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  padding: 6px;
+  border-radius: 24px;
+  z-index: 1000;
+  box-shadow: var(--shadow-md);
+  overflow-x: auto;
+  max-width: 90%;
+  scrollbar-width: none;
+}
+.map-day-tabs::-webkit-scrollbar {
+  display: none;
+}
+.map-day-tab {
+  padding: 6px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--ink-2);
+  transition: all 0.2s;
+  user-select: none;
+}
+.map-day-tab:hover {
+  background: rgba(0,0,0,0.05);
+}
+.map-day-tab.active {
+  background: var(--ink);
+  color: #fff;
+}
+.custom-marker.highlight {
+  transform: scale(1.3);
+  background: var(--accent);
+  color: #fff;
+  border-color: #fff;
+  z-index: 1000 !important;
+  box-shadow: 0 4px 12px rgba(184,85,58,0.4);
+}
+.place.highlight-card {
+  background: rgba(184,85,58,0.05);
+  border-radius: var(--radius-md);
+  padding-left: 16px;
+  padding-right: 16px;
+  margin-left: -16px;
+  margin-right: -16px;
+}
+.map-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: rgba(245, 241, 234, 0.85);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.custom-marker {
+  background: var(--accent);
+  color: white;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: bold;
+  border: 2px solid white;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  line-height: 1;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* --- Dest Overview --- */
+.dest-overview {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px 20px;
+}
+.dest-overview-title {
+  grid-column: 1 / -1;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dest-overview-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dest-overview-label {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.dest-overview-value {
+  font-size: 13px;
+  color: var(--ink-1);
+  font-weight: 500;
+}
+
+/* --- POI Details --- */
+.place-detail-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s ease-out;
+  margin-top: 8px;
+  border-radius: 6px;
+  background: var(--bg);
+}
+.place-detail-wrap.expanded {
+  grid-template-rows: 1fr;
+  padding: 12px;
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.place-detail-content {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--ink-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.detail-row {
+  display: flex;
+  gap: 8px;
+}
+.detail-icon {
+  width: 16px;
+  text-align: center;
+}
+.place-toggle-btn {
+  font-size: 11px;
+  color: var(--accent);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  margin-top: 4px;
+  align-self: flex-start;
+  padding: 0;
+}
+
+</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+<button class="drawer-toggle" id="drawerToggle" aria-label="打开输入面板">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+<div class="scrim" id="scrim"></div>
+
+<div class="app">
+
+  <!-- ============ LEFT ============ -->
+  <aside class="col left" id="leftCol">
+    <div class="col-scroll">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+            <circle cx="12" cy="12" r="9"/>
+            <ellipse cx="12" cy="12" rx="4" ry="9"/>
+            <path d="M3 12h18"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Voyage</h1>
+          <p>AI Travel · 旅伴</p>
+        </div>
+      </div>
+
+      <!-- Destination -->
+      <div class="field">
+        <div class="section-num"><span>01 / 目的地</span></div>
+        <input class="under-input" id="destInput" type="text" placeholder="Where to?" value="东京" autocomplete="off">
+      </div>
+
+      <!-- Date -->
+      <div class="field">
+        <div class="section-num"><span>02 / 出发日期</span></div>
+        <input class="date-input" id="dateInput" type="date">
+      </div>
+
+      <!-- Days -->
+      <div class="field">
+        <div class="section-num"><span>03 / 行程天数</span><span class="hint">1–14</span></div>
+        <div class="slider-row">
+          <input type="range" min="1" max="14" value="5" class="slider" id="daysSlider">
+          <span class="slider-value"><span id="daysValue">5</span><small>天</small></span>
+        </div>
+      </div>
+
+      <!-- People -->
+      <div class="field">
+        <div class="section-num"><span>04 / 旅行人数</span></div>
+        <div class="stepper">
+          <button id="peopleMinus" aria-label="减少">−</button>
+          <span class="count"><span id="peopleCount">2</span><small>人</small></span>
+          <button id="peoplePlus" aria-label="增加">+</button>
+        </div>
+      </div>
+
+      <!-- Budget -->
+      <div class="field">
+        <div class="section-num"><span>05 / 预算</span></div>
+        <div class="segment" id="budgetPills">
+          <button data-val="穷游">穷游</button>
+          <button class="active" data-val="舒适">舒适</button>
+          <button data-val="小奢">小奢</button>
+          <button data-val="土豪">土豪</button>
+        </div>
+      </div>
+
+      <!-- Style -->
+      <div class="field">
+        <div class="section-num"><span>06 / 旅行风格</span><span class="hint">可多选</span></div>
+        <div class="tags" id="styleTags">
+          <button class="tag active" data-val="美食">美食</button>
+          <button class="tag active" data-val="文化">文化</button>
+          <button class="tag" data-val="自然">自然</button>
+          <button class="tag" data-val="购物">购物</button>
+          <button class="tag" data-val="夜生活">夜生活</button>
+        </div>
+      </div>
+
+      <button class="cta" id="generateBtn">
+        <span id="ctaContent">生成行程 ↗</span>
+      </button>
+      <div class="foot-tip">AI 将在 ~15s 内生成专属路线</div>
+    </div>
+  </aside>
+
+  <div class="resizer col-resizer left-resizer" id="leftResizer" aria-hidden="true"></div>
+
+  <!-- ============ CENTER ============ -->
+  <main class="col center">
+    <div class="col-scroll" id="centerScroll">
+      <div id="centerContent">
+        <!-- Empty state -->
+        <div class="empty" id="emptyState">
+          <div class="eyebrow">An invitation</div>
+          <h2>Let your next journey <em>begin</em> with a single thought.</h2>
+          <p>填写左侧偏好，AI 将根据你的节奏与喜好，编织一段属于你的旅程——从城市的清晨咖啡，到深夜小巷的灯火。</p>
+
+          <div class="balloon-wrap">
+            <svg class="balloon" viewBox="0 0 100 130" fill="none">
+              <ellipse cx="50" cy="50" rx="32" ry="38" stroke="#1d1a16" stroke-width="1" fill="#f3e3d9"/>
+              <path d="M18 50 Q18 12 50 8 Q82 12 82 50" stroke="#1d1a16" stroke-width="0.6" fill="none" opacity="0.5"/>
+              <path d="M34 14 Q34 50 34 88" stroke="#1d1a16" stroke-width="0.5" fill="none" opacity="0.4"/>
+              <path d="M66 14 Q66 50 66 88" stroke="#1d1a16" stroke-width="0.5" fill="none" opacity="0.4"/>
+              <path d="M50 8 V90" stroke="#1d1a16" stroke-width="0.5" fill="none" opacity="0.4"/>
+              <line x1="34" y1="88" x2="42" y2="108" stroke="#1d1a16" stroke-width="0.6"/>
+              <line x1="50" y1="89" x2="50" y2="108" stroke="#1d1a16" stroke-width="0.6"/>
+              <line x1="66" y1="88" x2="58" y2="108" stroke="#1d1a16" stroke-width="0.6"/>
+              <rect x="40" y="108" width="20" height="14" rx="2" stroke="#1d1a16" stroke-width="0.8" fill="#fbf8f3"/>
+            </svg>
+            <div class="balloon-meta">
+              <strong>05 minutes</strong> to plan<br>
+              <strong>0 spreadsheets</strong> required<br>
+              <strong>∞ possibilities</strong> ahead
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="resizer col-resizer right-resizer" id="rightResizer" aria-hidden="true"></div>
+
+  <!-- ============ RIGHT ============ -->
+  <aside class="col right" id="rightCol">
+    <!-- Chat -->
+    <section class="right-top resizable-panel" id="chatPanel">
+      <div class="chat-head">
+        <div class="chat-avatar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+            <circle cx="12" cy="12" r="9"/>
+            <ellipse cx="12" cy="12" rx="4" ry="9"/>
+            <path d="M3 12h18"/>
+          </svg>
+        </div>
+        <div class="chat-info">
+          <div class="chat-name">Voyage <span class="online-dot"></span></div>
+          <div class="chat-sub">AI 旅伴 · 24h online</div>
+        </div>
+        <button id="clearChatBtn" class="icon-btn" style="margin-left: auto; border: none; background: transparent; padding: 4px;" title="清除上下文">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+      </div>
+      <div class="chat-body" id="chatBody">
+        <div class="msg ai">你好，我是 Voyage。告诉我你想去哪里，我来帮你编织一段旅程 ✈</div>
+      </div>
+      <div class="chips" id="chatChips">
+        <button class="chip">附近哪里吃饭？</button>
+        <button class="chip">要排队吗？</button>
+        <button class="chip">帮我调整明天</button>
+        <button class="chip">推荐当地特产</button>
+        <button class="chip">天气怎么样？</button>
+      </div>
+      <div class="chat-input-row">
+        <input class="chat-input" id="chatInput" type="text" placeholder="问问你的旅伴…" autocomplete="off">
+        <button class="send-btn" id="chatSend" aria-label="发送">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <div class="resizer row-resizer right-row-resizer" id="chatCostResizer" aria-hidden="true"></div>
+
+    <!-- Cost Estimate -->
+    <section class="cost-estimate resizable-panel" id="costEstimateSection">
+      <div class="cost-estimate-head">
+        <h3>💰 费用预估</h3>
+        <button class="refresh-cost-btn" onclick="refreshCostEstimate()" id="refreshCostBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 1 0 2.1-5.9L2 9"/></svg>
+          重新计算
+        </button>
+      </div>
+      <div class="cost-summary" id="costSummary" style="margin-top: -8px; margin-bottom: 12px;"></div>
+      <div class="cost-items" id="costItems"></div>
+      <div class="cost-total" id="costTotal"></div>
+      <div class="cost-disclaimer">※ 预估基于AI算法，可能因时效和市场波动存在±20%误差，仅供参考。</div>
+    </section>
+
+    <div class="resizer row-resizer right-row-resizer" id="costJournalResizer" aria-hidden="true"></div>
+
+    <!-- Journal -->
+    <section class="right-bottom" id="journalPanel">
+      <div class="journal-head">
+        <h3>Travel Journal · 旅行日志</h3>
+        <span class="date" id="journalDate">today</span>
+      </div>
+      <div class="journal-body" id="journalBody">
+        <div class="timeline" id="timeline">
+          <div class="j-entry placeholder">
+            <div class="j-time">10:24</div>
+            <div class="j-content">在这里记录你看到的风景与感受…</div>
+            <span class="j-loc">旅途中</span>
+          </div>
+          <div class="j-entry placeholder">
+            <div class="j-time">afternoon</div>
+            <div class="j-content">每一段记忆都值得被收藏</div>
+            <span class="j-loc">某个角落</span>
+          </div>
+        </div>
+      </div>
+      <div class="journal-input-row">
+        <input class="journal-input" id="journalInput" type="text" placeholder="记录此刻…" autocomplete="off">
+        <button class="send-btn" id="journalAdd" aria-label="发布">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<!-- Mobile bottom tabs -->
+<nav class="mobile-tabs" id="mobileTabs">
+  <ul>
+    <li class="active" data-tab="trip"><span class="ic">▤</span><span>Trip</span></li>
+    <li data-tab="chat"><span class="ic">◐</span><span>Chat</span></li>
+    <li data-tab="journal"><span class="ic">✎</span><span>Journal</span></li>
+  </ul>
+</nav>
+
+<!-- Share Panel -->
+<div id="shareModal" class="scrim" style="z-index: 100; align-items: center; justify-content: center; display: none;">
+  <div style="background: var(--card); padding: 24px; border-radius: var(--radius-lg); width: 320px; text-align: center; box-shadow: var(--shadow-lg);">
+    <h3 style="font-family: var(--serif); margin-bottom: 20px; font-size: 20px;">分享行程</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+      <button class="cta" style="height: 40px; background: #07c160; color: white;" onclick="shareTo('wechat', this)">微信</button>
+      <button class="cta" style="height: 40px; background: #e6162d; color: white;" onclick="shareTo('weibo', this)">微博</button>
+      <button class="cta" style="height: 40px; background: var(--ink-2); color: white;" onclick="shareTo('email', this)">邮件</button>
+      <button class="cta" style="height: 40px; background: var(--ink); color: white;" onclick="shareTo('copy', this)">复制链接</button>
+    </div>
+    <button class="icon-btn" style="width: 100%; justify-content: center;" onclick="closeSharePanel()">取消</button>
+  </div>
+</div>
+
+<!-- Edit Place Modal -->
+<div id="editPlaceModal" class="scrim" style="z-index: 100; align-items: center; justify-content: center; display: none;">
+  <div style="background: var(--card); padding: 24px; border-radius: var(--radius-lg); width: 100%; max-width: 320px; box-shadow: var(--shadow-lg);">
+    <h3 style="font-family: var(--serif); margin-bottom: 20px; font-size: 20px; color: var(--ink);">编辑地点</h3>
+    <div style="margin-bottom: 16px;">
+      <label style="display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 8px;">地点名称</label>
+      <input id="editPlaceName" type="text" maxlength="50" style="width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; background: var(--paper);" />
+    </div>
+    <div style="margin-bottom: 24px;">
+      <label style="display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 8px;">停留时间 (小时)</label>
+      <input id="editPlaceDur" type="number" min="0" max="168" style="width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; background: var(--paper);" />
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+      <button class="icon-btn" style="justify-content: center; background: transparent; border: 1px solid var(--line);" onclick="closeEditPlaceModal()">取消</button>
+      <button class="cta" style="height: 40px;" onclick="saveEditPlace()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+const FEATURE_FLAGS = {
+  enableDestOverview: true,
+  enablePoiDetails: true,
+  enableCurrencyConverter: true
+};
+
+function trackEvent(eventName, payload = {}) {
+  // 埋点统计，记录各功能使用频次和用户行为路径
+  console.log(`[Telemetry] Event: ${eventName}`, { timestamp: new Date().toISOString(), ...payload });
+}
+
+const STATE = {
+  apiKey: '981e3d8d9b774f3784a0248e6d6b5b91.PnG79qd6RFn0l7sB', // <-- 在这里填入你的 API Key
+  destination: '东京',
+  date: '',
+  days: 5,
+  people: 2,
+  budget: '舒适',
+  styles: new Set(['美食', '文化']),
+  generated: false,
+  chatBusy: false,
+  journal: [],
+  chatHistory: [],
+  currentItinerary: null
+};
+
+const DEMO_ITINERARY = {
+  destination: '东京',
+  destinationEn: 'Tokyo',
+  nights: 4,
+  subtitle: 'Five days through ancient temples, neon districts, and the quiet sea.',
+  days: [
+    {
+      theme: '抵达，老东京风情',
+      themeEn: 'Arrival · Old Tokyo',
+      date: '5月12日 · 周一',
+      transport: '京成 Skyliner · 41 分钟',
+      icon: '✈',
+      places: [
+        { name: '成田国际机场', reason: '抵达后办理入住、换零钱、买西瓜卡。航站楼之间有免费摆渡车。', dur: '90 min', tip: '出关后先在便利店买一张 Suica，地铁公交一卡通用，比单买票方便许多。' },
+        { name: '浅草寺 · 雷门', reason: '东京最古老的寺庙，仲见世通可以买人形烧、雷おこし。傍晚灯笼亮起后氛围最佳。', dur: '2 hr', tip: '17:30 后游客明显减少，本堂前的香炉烟雾在金光下尤其上镜。' },
+        { name: '秋叶原电气街', reason: '动漫与电器迷的天堂，多层商场逛到腿软。', dur: '3 hr', tip: '免税柜台需要带护照，单店满 5,000 日元起退税。' }
+      ]
+    },
+    {
+      theme: '都市心脏',
+      themeEn: 'The City\'s Heart',
+      date: '5月13日 · 周二',
+      transport: '山手线 JR · 约 8 分钟',
+      icon: '◐',
+      places: [
+        { name: '新宿御苑', reason: '都心绿洲，日式 / 法式 / 英式三种庭园风格并存。', dur: '2 hr', tip: '入园 500 日元，建议午前抵达避开旅行团。' },
+        { name: '涩谷十字路口', reason: '世界最繁忙的人行横道，附近有忠犬八公像。', dur: '1 hr', tip: 'Magnet by Shibuya 109 顶楼平台俯拍最佳，傍晚黄金时段前后 30 分钟最美。' },
+        { name: '代代木公园', reason: '黄昏时分本地人野餐、玩飞盘，最日常也最东京的一面。', dur: '90 min', tip: '周末常有市集和街头表演，可以随便晃晃。' }
+      ]
+    },
+    {
+      theme: '海湾与美食',
+      themeEn: 'Bay & Bites',
+      date: '5月14日 · 周三',
+      transport: '都营巴士 + 百合海鸥号',
+      icon: '⌘',
+      places: [
+        { name: '筑地场外市场早餐', reason: '玉子烧、海胆军舰、金枪鱼大腹一次吃个够。', dur: '90 min', tip: '06:00–09:00 最热闹，部分名店周三休息，需提前查好。' },
+        { name: '台场 DiverCity', reason: '巨型独角兽高达、海滨步道与购物中心。', dur: '3 hr', tip: '11:00 / 13:00 / 15:00 / 17:00 高达变身演出。' },
+        { name: '六本木之丘 City View', reason: '270° 玻璃观景台，俯瞰东京塔夜景。', dur: '90 min', tip: '日落前 30 分钟入场，可同时看到日景与夜景的过渡。' }
+      ]
+    },
+    {
+      theme: '镰仓一日游',
+      themeEn: 'Kamakura Daytrip',
+      date: '5月15日 · 周四',
+      transport: 'JR 横须贺线 · 56 分钟直达',
+      icon: '⛩',
+      places: [
+        { name: '高德院 · 镰仓大佛', reason: '13世纪的青铜大佛，可以付 50 日元钻进佛体内部。', dur: '90 min', tip: '08:00 开门，第一波进去几乎没人。' },
+        { name: '长谷寺', reason: '海景庭园 + 紫阳花季节限定，观音堂值得静坐。', dur: '2 hr', tip: '5–6 月梅雨季紫阳花最盛，部分时段需预约。' },
+        { name: '江之电 · 镰仓高校前', reason: '海滨电车，沿途无敌湘南海景。', dur: '90 min', tip: '坐左侧靠窗座位，海景视野最好。' }
+      ]
+    },
+    {
+      theme: '原宿购物与返程',
+      themeEn: 'Harajuku & Home',
+      date: '5月16日 · 周五',
+      transport: 'JR 山手线 → 成田特快 N\'EX',
+      icon: '↘',
+      places: [
+        { name: '原宿竹下通', reason: '少女文化大本营，可丽饼、ins 风甜品店密集。', dur: '90 min', tip: '工作日上午相对清净，周末几乎寸步难行。' },
+        { name: '表参道', reason: '东京香榭丽舍，建筑大师作品的露天展览馆。', dur: '2 hr', tip: '安藤忠雄、伊东丰雄的店铺值得绕一圈。' },
+        { name: '成田机场返程', reason: '在 T1 旁的 Sora no Yu 温泉做最后告别。', dur: '120 min', tip: '建议提前 3 小时到机场，免税店的蛋糕值得带。' }
+      ]
+    }
+  ]
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  initDate();
+  initLeftPanel();
+  initChat();
+  initJournal();
+  initMobileTabs();
+  initDrawer();
+});
+
+function initDate() {
+  const today = new Date();
+  const dateInput = document.getElementById('dateInput');
+  dateInput.value = today.toISOString().slice(0, 10);
+  STATE.date = dateInput.value;
+  dateInput.addEventListener('change', e => STATE.date = e.target.value);
+
+  const opts = { month: 'short', day: 'numeric' };
+  document.getElementById('journalDate').textContent =
+    today.toLocaleDateString('en-US', opts).toLowerCase();
+}
+
+function initLeftPanel() {
+  document.getElementById('destInput').addEventListener('input', e => {
+    STATE.destination = e.target.value.trim();
+  });
+
+  const slider = document.getElementById('daysSlider');
+  const daysVal = document.getElementById('daysValue');
+  let daysWarningTimeout = null;
+  slider.addEventListener('input', e => {
+    STATE.days = +e.target.value;
+    daysVal.textContent = STATE.days;
+    
+    if (STATE.days > 7) {
+      if (!daysWarningTimeout) {
+        showToast('行程超过 7 天，AI 生成可能需要较长时间，请耐心等待');
+        daysWarningTimeout = setTimeout(() => { daysWarningTimeout = null; }, 3000);
+      }
+    }
+  });
+
+  const cnt = document.getElementById('peopleCount');
+  document.getElementById('peopleMinus').addEventListener('click', () => {
+    if (STATE.people > 1) { STATE.people--; cnt.textContent = STATE.people; }
+  });
+  document.getElementById('peoplePlus').addEventListener('click', () => {
+    if (STATE.people < 12) { STATE.people++; cnt.textContent = STATE.people; }
+  });
+
+  document.getElementById('budgetPills').addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    document.querySelectorAll('#budgetPills button').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    STATE.budget = btn.dataset.val;
+  });
+
+  document.getElementById('styleTags').addEventListener('click', e => {
+    const btn = e.target.closest('.tag');
+    if (!btn) return;
+    btn.classList.toggle('active');
+    const v = btn.dataset.val;
+    if (STATE.styles.has(v)) STATE.styles.delete(v);
+    else STATE.styles.add(v);
+  });
+
+  document.getElementById('generateBtn').addEventListener('click', (e) => {
+    if (STATE.generated) {
+      generateItinerary(e, true);
+    } else {
+      generateItinerary(e, false);
+    }
+  });
+}
+
+async function generateItinerary(e, isRegenerate = false) {
+  if (!STATE.destination) {
+    showToast('请先填写目的地～');
+    return;
+  }
+  if (!STATE.apiKey || STATE.apiKey === 'YOUR_GEMINI_API_KEY_HERE') {
+    showToast('开发者未配置 API Key');
+    return;
+  }
+  if (STATE.chatBusy) return;
+
+  const btn = document.getElementById('generateBtn');
+  const ripple = document.createElement('span');
+  ripple.className = 'ripple';
+  if (e) {
+    const rect = btn.getBoundingClientRect();
+    ripple.style.left = (e.clientX - rect.left - 5) + 'px';
+    ripple.style.top = (e.clientY - rect.top - 5) + 'px';
+  } else {
+    ripple.style.left = '50%';
+    ripple.style.top = '50%';
+  }
+  ripple.style.width = ripple.style.height = '10px';
+  btn.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 600);
+
+  const cta = document.getElementById('ctaContent');
+  cta.innerHTML = `<span class="spinner"></span> ${isRegenerate ? '正在重新生成...' : '编织行程中…'}`;
+  btn.disabled = true;
+
+  renderSkeleton();
+
+  let regenerateAttempt = 0;
+  const MAX_REGENERATE_ATTEMPTS = 2;
+  let itinerary = null;
+
+  try {
+    while (regenerateAttempt <= (isRegenerate ? MAX_REGENERATE_ATTEMPTS : 0)) {
+      if (regenerateAttempt > 0) {
+        showToast(`重新生成中... 第 ${regenerateAttempt} 次尝试`);
+      }
+      itinerary = await callZhipuPlanner(STATE, isRegenerate);
+      
+      if (isRegenerate && STATE.currentItinerary) {
+        const calculateOverlap = (itin1, itin2) => {
+          const getPois = itin => itin.days.flatMap(d => d.places.map(p => p.name));
+          const pois1 = getPois(itin1);
+          const pois2 = getPois(itin2);
+          if (pois1.length === 0) return 0;
+          const intersection = pois1.filter(p => pois2.includes(p));
+          return intersection.length / pois1.length;
+        };
+        const overlap = calculateOverlap(STATE.currentItinerary, itinerary);
+        if (overlap > 0.4 && regenerateAttempt < MAX_REGENERATE_ATTEMPTS) {
+          console.log(`重合度为 ${(overlap * 100).toFixed(1)}%，高于 40%，重试生成...`);
+          regenerateAttempt++;
+          continue;
+        }
+      }
+      break;
+    }
+
+    await fallbackCoordinates(itinerary);
+    STATE.currentItinerary = itinerary;
+    renderItinerary(itinerary);
+    updateChatChips(itinerary);
+    showToast(isRegenerate ? '已重新生成全新行程' : '行程已生成');
+    
+    // 异步触发附加功能
+    setTimeout(() => {
+      refreshCostEstimate();
+      loadDestOverview();
+    }, 500);
+
+    setTimeout(() => {
+      addAiMessage(isRegenerate ? `已为你重新规划了「${STATE.destination}」的行程，尝试了不同风格和景点，希望你喜欢！` : `已为你规划好「${STATE.destination}」${itinerary.days.length}天行程。有任何想调整的可以直接告诉我～`);
+    }, 600);
+  } catch (error) {
+    console.error(error);
+    showToast('生成失败：' + error.message);
+    document.getElementById('centerContent').innerHTML = '<div class="empty"><h2>Oops!</h2><p>生成行程失败，请检查 API Key 或网络设置。</p></div>';
+  } finally {
+    cta.innerHTML = '调整偏好重新生成 ↗';
+    btn.disabled = false;
+    STATE.generated = true;
+  }
+}
+
+function renderSkeleton() {
+  const c = document.getElementById('centerContent');
+  c.classList.remove('itinerary-layout');
+  let html = `
+    <div class="itin-header">
+      <div class="skel skel-line" style="width:80px;height:11px"></div>
+      <div class="skel skel-line" style="width:280px;height:64px;margin-top:16px"></div>
+      <div class="skel skel-line" style="width:380px;height:18px;margin-top:20px"></div>
+    </div>
+  `;
+  for (let i = 0; i < 2; i++) {
+    html += `
+      <div class="day-group">
+        <div>
+          <div class="skel skel-line" style="width:60px;height:48px"></div>
+          <div class="skel skel-line" style="width:80px;height:11px;margin-top:8px"></div>
+        </div>
+        <div class="day-places">
+          <div style="padding:18px 0"><div class="skel skel-line" style="width:50%;height:22px"></div><div class="skel skel-line" style="width:90%;height:13px;margin-top:8px"></div></div>
+          <div style="padding:18px 0"><div class="skel skel-line" style="width:60%;height:22px"></div><div class="skel skel-line" style="width:80%;height:13px;margin-top:8px"></div></div>
+        </div>
+      </div>
+    `;
+  }
+  c.innerHTML = html;
+}
+
+function togglePlaceDetail(event, btn) {
+  event.stopPropagation();
+  const wrap = btn.previousElementSibling;
+  const isExpanded = wrap.classList.toggle('expanded');
+  btn.textContent = isExpanded ? '收起深度信息 ▲' : '展开深度信息 ▼';
+  if (isExpanded) {
+    trackEvent('PoiDetail_Expanded');
+  }
+}
+
+function renderItinerary(it) {
+  const c = document.getElementById('centerContent');
+  c.classList.add('itinerary-layout');
+  const totalDays = it.days.length;
+
+  let html = `
+    <div id="mapWrap">
+      <div class="map-day-tabs" id="mapDayTabs"></div>
+      <div id="map"></div>
+      <div class="map-overlay" id="mapInfo">路线获取中...</div>
+      <div class="map-loading" id="mapLoading">地图加载中...</div>
+    </div>
+    <div class="resizer row-resizer map-row-resizer" id="mapResizer" aria-hidden="true"></div>
+    <button id="mobileMapToggleBtn" onclick="toggleMobileMap()" style="display: none;">查看地图</button>
+    <div class="itinerary-scroll" id="itineraryScroll">
+    <div class="itin-header">
+      <div class="eyebrow">${totalDays} days · ${it.nights} nights · in ${it.destinationEn}</div>
+      <h2>${escape(it.destination)}</h2>
+      <div class="subtitle">${escape(it.subtitle)}</div>
+      <div class="itin-meta">
+        <div class="itin-stats">
+          <div class="stat"><span class="label">Travelers</span><span class="value">${STATE.people}人</span></div>
+          <div class="stat"><span class="label">Budget</span><span class="value">${escape(STATE.budget)}</span></div>
+          <div class="stat"><span class="label">Style</span><span class="value">${[...STATE.styles].slice(0,3).join(' · ') || '随性'}</span></div>
+        </div>
+        <div class="itin-actions">
+          <button class="icon-btn" id="shareBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+            分享
+          </button>
+          <button class="icon-btn" id="exportBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+            导出 PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  html += `<div id="destOverviewContainer"></div>`;
+
+  let seq = 0;
+  it.days.forEach((day, dayIdx) => {
+    html += `
+      <div class="day-group">
+        <div class="day-aside">
+          <div class="day-num">${String(dayIdx + 1).padStart(2, '0')}<small>Day</small></div>
+          <div class="day-date">${escape(day.date)}</div>
+          <div class="day-theme">${escape(day.themeEn)}<br>“${escape(day.theme)}”</div>
+        </div>
+        <div class="day-places">
+    `;
+
+    day.places.forEach((p, i) => {
+      seq++;
+      const delay = (dayIdx * 200 + i * 80);
+      
+      let detailHtml = '';
+      if (FEATURE_FLAGS.enablePoiDetails && p.detail) {
+        detailHtml = `
+          <div class="place-detail-wrap">
+            <div class="place-detail-content">
+              <div class="detail-row"><span class="detail-icon">🕒</span><span><strong>开放时间：</strong>${escape(p.detail.openHours)}</span></div>
+              <div class="detail-row"><span class="detail-icon">🎫</span><span><strong>门票：</strong>${escape(p.detail.ticket)}</span></div>
+              <div class="detail-row"><span class="detail-icon">🚇</span><span><strong>交通：</strong>${escape(p.detail.transport)}</span></div>
+              <div class="detail-row"><span class="detail-icon">📸</span><span><strong>拍照：</strong>${escape(p.detail.photoSpot)}</span></div>
+              <div class="detail-row"><span class="detail-icon">⚠️</span><span><strong>注意：</strong>${escape(p.detail.notice)}</span></div>
+              <div class="detail-row"><span class="detail-icon">🍽️</span><span><strong>美食：</strong>${escape(p.detail.nearbyFood)}</span></div>
+            </div>
+          </div>
+          <button class="place-toggle-btn" onclick="togglePlaceDetail(event, this)">展开深度信息 ▼</button>
+        `;
+      }
+
+      html += `
+        <div class="place" id="place-card-${dayIdx}-${i}" onmouseenter="highlightMarker(${dayIdx}, ${i}, true)" onmouseleave="highlightMarker(${dayIdx}, ${i}, false)" style="animation-delay:${delay}ms">
+          <button class="edit-icon" title="编辑" data-day="${dayIdx}" data-place="${i}">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <div class="place-row">
+            <div class="seq">${String(seq).padStart(2, '0')}</div>
+            <div class="place-body">
+              <div class="place-name">
+                ${escape(p.name)}
+                <span class="dur-badge">⏱ ${escape(p.dur)}</span>
+              </div>
+              <div class="place-reason">${escape(p.reason)}</div>
+              <div class="tip"><strong>Tip</strong>${escape(p.tip)}</div>
+              ${detailHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    html += `</div></div>`;
+
+    if (dayIdx < it.days.length - 1) {
+      const nextTransport = it.days[dayIdx + 1].transport;
+      if (nextTransport) {
+        html += `
+          <div style="display:grid;grid-template-columns:110px 1fr;gap:32px;margin-bottom:0">
+            <div></div>
+            <div class="transport"><span class="ic">${it.days[dayIdx + 1].icon}</span><span>转场到 Day ${dayIdx + 2} · ${escape(nextTransport)}</span></div>
+          </div>
+        `;
+      }
+    }
+  });
+
+  html += `</div>`;
+
+  c.innerHTML = html;
+  initMapResizer();
+
+  c.querySelectorAll('.place').forEach(el => {
+    el.addEventListener('click', ev => {
+      const editBtn = ev.target.closest('.edit-icon');
+      if (editBtn) {
+        ev.stopPropagation();
+        openEditPlaceModal(editBtn.dataset.day, editBtn.dataset.place);
+        return;
+      }
+      el.classList.toggle('expanded');
+    });
+  });
+
+  document.getElementById('shareBtn')?.addEventListener('click', () => openSharePanel());
+  document.getElementById('exportBtn')?.addEventListener('click', () => exportToPDF());
+
+  // Render Map after DOM updates
+  setTimeout(() => initAndRenderMap(it), 100);
+}
+
+/* Map Integration */
+let mapInstance = null;
+let routeLayer = null;
+let mapMarkers = [];
+let mapDayGroups = [];
+let allMarkersGroup = null;
+let allRouteLayer = null;
+let currentMapDay = 'all';
+
+async function initAndRenderMap(itinerary) {
+  const mapWrap = document.getElementById('mapWrap');
+  const mapLoading = document.getElementById('mapLoading');
+  const mapInfo = document.getElementById('mapInfo');
+  const mapDayTabs = document.getElementById('mapDayTabs');
+  
+  if (!mapWrap) return;
+  
+  // Clear state
+  mapMarkers = [];
+  mapDayGroups = [];
+  currentMapDay = 'all';
+  
+  // Extract all places with coordinates
+  const places = itinerary.days.flatMap(d => d.places).filter(p => p.lat && p.lng);
+  
+  if (places.length === 0) {
+    mapWrap.style.display = 'none';
+    const mapResizer = document.getElementById('mapResizer');
+    if (mapResizer) mapResizer.style.display = 'none';
+    const btn = document.getElementById('mobileMapToggleBtn');
+    if (btn) btn.style.display = 'none';
+    return;
+  }
+  
+  mapWrap.style.display = 'block';
+  const mapResizer = document.getElementById('mapResizer');
+  if (mapResizer) mapResizer.style.display = '';
+  
+  // Mobile Map Folding Logic
+  if (window.innerWidth <= 768) {
+    const isMapCollapsed = sessionStorage.getItem('mobileMapCollapsed') !== 'false';
+    const toggleBtn = document.getElementById('mobileMapToggleBtn');
+    if (toggleBtn) {
+      toggleBtn.style.display = 'flex';
+      if (isMapCollapsed) {
+        mapWrap.classList.add('collapsed');
+        mapWrap.style.height = '0';
+        toggleBtn.textContent = '查看地图';
+      } else {
+        mapWrap.classList.remove('collapsed');
+        mapWrap.style.height = '40vh';
+        toggleBtn.textContent = '收起地图';
+      }
+    }
+  } else {
+    mapWrap.style.height = '';
+    mapWrap.classList.remove('collapsed');
+  }
+
+  if (mapInstance) {
+    mapInstance.remove();
+  }
+  
+  // Initialize Leaflet map
+  mapInstance = L.map('map', {
+    zoomControl: false // custom position or omit for cleaner UI
+  });
+  window.mapInstance = mapInstance;
+  
+  L.control.zoom({ position: 'bottomright' }).addTo(mapInstance);
+  
+  // Modern beautiful CartoDB Positron tiles
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap, © CartoDB',
+    maxZoom: 19
+  }).addTo(mapInstance);
+  
+  allMarkersGroup = L.featureGroup().addTo(mapInstance);
+  
+  let globalSeq = 1;
+  itinerary.days.forEach((day, dayIdx) => {
+    let dayGroup = L.featureGroup();
+    let dayPlaces = [];
+    
+    day.places.forEach((p, placeIdx) => {
+      const displaySeq = globalSeq++;
+      if (p.lat && p.lng) {
+        dayPlaces.push(p);
+        const latlng = [p.lat, p.lng];
+        
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="custom-marker" id="marker-${dayIdx}-${placeIdx}">${displaySeq}</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+        
+        const marker = L.marker(latlng, { icon })
+          .bindTooltip(`<b>${escape(p.name)}</b>`, { direction: 'top', offset: [0, -10] });
+          
+        marker.on('click', () => {
+          const card = document.getElementById(`place-card-${dayIdx}-${placeIdx}`);
+          if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.add('highlight-card');
+            setTimeout(() => card.classList.remove('highlight-card'), 2000);
+            
+            const btn = card.querySelector('.place-toggle-btn');
+            if (btn && btn.textContent.includes('展开')) {
+               btn.click();
+            }
+          }
+        });
+        
+        dayGroup.addLayer(marker);
+        allMarkersGroup.addLayer(marker);
+        mapMarkers.push({ marker, dayIdx, placeIdx });
+      }
+    });
+    
+    mapDayGroups.push({
+      dayIdx,
+      places: dayPlaces,
+      markerGroup: dayGroup
+    });
+  });
+
+  if (mapDayTabs) {
+    mapDayTabs.innerHTML = '';
+    const allTab = document.createElement('div');
+    allTab.className = 'map-day-tab active';
+    allTab.textContent = 'All Days';
+    allTab.onclick = () => switchMapDay('all');
+    mapDayTabs.appendChild(allTab);
+    
+    itinerary.days.forEach((_, i) => {
+      const t = document.createElement('div');
+      t.className = 'map-day-tab';
+      t.textContent = `Day ${i + 1}`;
+      t.onclick = () => switchMapDay(i);
+      mapDayTabs.appendChild(t);
+    });
+  }
+  
+  // Calculate Route via OSRM
+  if (places.length > 1) {
+    try {
+      mapLoading.style.display = 'flex';
+      const coords = places.slice(0, 100).map(p => `${p.lng},${p.lat}`).join(';');
+      const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
+      
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Route calculation failed');
+      const data = await res.json();
+      
+      if (data.routes && data.routes.length > 0) {
+        const route = data.routes[0];
+        const durationMin = Math.round(route.duration / 60);
+        const distanceKm = (route.distance / 1000).toFixed(1);
+        
+        mapInfo.innerHTML = `🚗 总车程: ~${durationMin} 分钟 (${distanceKm} km)`;
+        
+        const geojson = {
+          type: 'Feature',
+          properties: {},
+          geometry: route.geometry
+        };
+        
+        allRouteLayer = L.geoJSON(geojson, {
+          style: {
+            color: '#b8553a', // High contrast accent color
+            weight: 4,
+            opacity: 0.8,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }
+        }).addTo(mapInstance);
+        
+        mapInstance.fitBounds(allRouteLayer.getBounds(), { padding: [40, 40] });
+      } else {
+        throw new Error('No route found');
+      }
+    } catch (err) {
+      console.error('Map Routing Error:', err);
+      mapInfo.innerHTML = `📍 共 ${places.length} 个地点`;
+      mapInstance.fitBounds(allMarkersGroup.getBounds(), { padding: [40, 40] });
+    } finally {
+      mapLoading.style.display = 'none';
+    }
+  } else {
+    mapInfo.innerHTML = `📍 1 个地点`;
+    mapInstance.fitBounds(allMarkersGroup.getBounds(), { maxZoom: 15, padding: [40, 40] });
+    mapLoading.style.display = 'none';
+  }
+}
+
+function switchMapDay(dayIdx) {
+  currentMapDay = dayIdx;
+  document.querySelectorAll('.map-day-tab').forEach((tab, i) => {
+    if (dayIdx === 'all' && i === 0) tab.classList.add('active');
+    else if (dayIdx !== 'all' && i === dayIdx + 1) tab.classList.add('active');
+    else tab.classList.remove('active');
+  });
+
+  mapInstance.eachLayer(layer => {
+    if (layer instanceof L.TileLayer) return;
+    mapInstance.removeLayer(layer);
+  });
+
+  if (dayIdx === 'all') {
+    allMarkersGroup.addTo(mapInstance);
+    if (allRouteLayer) allRouteLayer.addTo(mapInstance);
+    if (allMarkersGroup.getLayers().length > 0) {
+      mapInstance.fitBounds(allMarkersGroup.getBounds(), { padding: [40, 40], maxZoom: 15 });
+    }
+  } else {
+    const group = mapDayGroups[dayIdx];
+    if (group && group.markerGroup) {
+      group.markerGroup.addTo(mapInstance);
+      if (group.places.length > 1) {
+        const latlngs = group.places.map(p => [p.lat, p.lng]);
+        L.polyline(latlngs, { color: '#b8553a', weight: 4, opacity: 0.8, dashArray: '8, 8', lineCap: 'round' }).addTo(mapInstance);
+      }
+      if (group.markerGroup.getLayers().length > 0) {
+        mapInstance.fitBounds(group.markerGroup.getBounds(), { padding: [40, 40], maxZoom: 15 });
+      }
+    }
+  }
+}
+
+function highlightMarker(dayIdx, placeIdx, isHover) {
+  const el = document.getElementById(`marker-${dayIdx}-${placeIdx}`);
+  if (el) {
+    if (isHover) {
+      el.classList.add('highlight');
+      const m = mapMarkers.find(x => x.dayIdx === dayIdx && x.placeIdx === placeIdx);
+      if (m && m.marker) m.marker.openTooltip();
+    } else {
+      el.classList.remove('highlight');
+      const m = mapMarkers.find(x => x.dayIdx === dayIdx && x.placeIdx === placeIdx);
+      if (m && m.marker) m.marker.closeTooltip();
+    }
+  }
+}
+
+/* Chat */
+function initChat() {
+  const input = document.getElementById('chatInput');
+  const send = document.getElementById('chatSend');
+  const clearBtn = document.getElementById('clearChatBtn');
+
+  clearBtn.addEventListener('click', () => {
+    STATE.chatHistory = [];
+    const body = document.getElementById('chatBody');
+    body.innerHTML = `
+      <div class="msg ai">你好！上下文已清除。我是你的 AI 旅伴 Voyage。随时告诉我你的旅行想法！</div>
+    `;
+    showToast('上下文已清除');
+  });
+
+  const submit = () => {
+    const v = input.value.trim();
+    if (!v || STATE.chatBusy) return;
+    addUserMessage(v);
+    input.value = '';
+    handleAiReply(v);
+  };
+
+  send.addEventListener('click', submit);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); submit(); }
+  });
+
+  document.querySelectorAll('#chatChips .chip').forEach(c => {
+    c.addEventListener('click', () => {
+      const text = c.textContent;
+      addUserMessage(text);
+      handleAiReply(text);
+    });
+  });
+}
+
+function addUserMessage(text) {
+  const body = document.getElementById('chatBody');
+  const msg = document.createElement('div');
+  msg.className = 'msg user';
+  msg.textContent = text;
+  body.appendChild(msg);
+  body.scrollTop = body.scrollHeight;
+}
+function addAiMessage(text) {
+  const body = document.getElementById('chatBody');
+  const msg = document.createElement('div');
+  msg.className = 'msg ai';
+  msg.textContent = text;
+  body.appendChild(msg);
+  body.scrollTop = body.scrollHeight;
+}
+function showTyping() {
+  const body = document.getElementById('chatBody');
+  const t = document.createElement('div');
+  t.className = 'msg ai typing-msg';
+  t.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+  body.appendChild(t);
+  body.scrollTop = body.scrollHeight;
+  return t;
+}
+
+async function handleAiReply(userText) {
+  STATE.chatBusy = true;
+  const t = showTyping();
+  
+  try {
+    if (!STATE.apiKey) {
+      throw new Error("开发者未配置 API Key");
+    }
+    const reply = await callZhipuChat(userText, STATE);
+    t.remove();
+    addAiMessage(reply);
+  } catch (error) {
+    t.remove();
+    console.error(error);
+    addAiMessage(`❌ ${error.message}`);
+  } finally {
+    STATE.chatBusy = false;
+  }
+}
+
+function canonicalReply(q) {
+  const s = q.toLowerCase();
+  if (s.includes('吃') || s.includes('餐') || s.includes('食')) {
+    return '附近三家推荐：① 一兰拉面（涩谷店，24h）② 鳥貴族（居酒屋，连锁透明）③ 筑地玉子焼山长（性价比之王）。要加进明天的行程吗？';
+  }
+  if (s.includes('排队') || s.includes('人多')) {
+    return '工作日 11:00 前或 14:00 后人少；周末建议在 LINE 上预约整理券。如果赶时间，我可以列出同片区的替代店。';
+  }
+  if (s.includes('调整') || s.includes('改')) {
+    return '好的，告诉我你想换掉哪个地点、加点什么风格（轻松 / 深度），我重新排一版给你。';
+  }
+  if (s.includes('特产') || s.includes('伴手礼') || s.includes('买')) {
+    return '东京三件宝：东京香蕉（机场最划算）、Tokyo Milk Cheese Factory、Calbee Plus 现做薯片。需要标到 Day 5 的购物路线里吗？';
+  }
+  if (s.includes('天气')) {
+    return '5 月东京平均 18–23°C，体感舒适，偶有阵雨。建议带一件薄外套和折叠伞，行李里塞双防水鞋。';
+  }
+  return '收到～我已经记下来了。还有别的偏好我可以一并考虑，比如想避开人群，或者想体验某种特别的活动？';
+}
+
+function updateChatChips(itinerary) {
+  const chipsContainer = document.getElementById('chatChips');
+  if (!chipsContainer || !itinerary || !itinerary.days || itinerary.days.length === 0) return;
+  
+  const allPlaces = itinerary.days.flatMap(day => day.places.map(p => p.name)).filter(Boolean);
+  let dynamicChips = [];
+  
+  if (allPlaces.length > 0) {
+    const randomPlace = allPlaces[Math.floor(Math.random() * allPlaces.length)];
+    dynamicChips.push(`${randomPlace}附近有什么好吃的？`);
+    dynamicChips.push(`${randomPlace}怎么去最方便？`);
+  } else {
+    dynamicChips.push('附近哪里吃饭？');
+    dynamicChips.push('要排队吗？');
+  }
+  
+  dynamicChips.push('帮我调整明天');
+  dynamicChips.push('推荐当地特产');
+  dynamicChips.push('天气怎么样？');
+  
+  chipsContainer.innerHTML = dynamicChips.map(text => `<button class="chip">${escape(text)}</button>`).join('');
+  
+  chipsContainer.querySelectorAll('.chip').forEach(c => {
+    c.addEventListener('click', () => {
+      const text = c.textContent;
+      addUserMessage(text);
+      handleAiReply(text);
+    });
+  });
+}
+
+/* Journal */
+function initJournal() {
+  const stored = localStorage.getItem('voyageai_journal_v2');
+  if (stored) {
+    try {
+      STATE.journal = JSON.parse(stored);
+      renderJournal();
+    } catch (e) {}
+  }
+
+  const input = document.getElementById('journalInput');
+  const add = document.getElementById('journalAdd');
+  const submit = () => {
+    const v = input.value.trim();
+    if (!v) return;
+    const now = new Date();
+    const entry = {
+      id: Date.now(),
+      time: `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
+      content: v,
+      location: STATE.destination || '旅途中'
+    };
+    STATE.journal.unshift(entry);
+    persistJournal();
+    renderJournal();
+    input.value = '';
+    showToast('记录已保存');
+  };
+  add.addEventListener('click', submit);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); submit(); }
+  });
+}
+function persistJournal() {
+  localStorage.setItem('voyageai_journal_v2', JSON.stringify(STATE.journal));
+}
+function renderJournal() {
+  const tl = document.getElementById('timeline');
+  if (STATE.journal.length === 0) {
+    tl.innerHTML = `
+      <div class="j-entry placeholder">
+        <div class="j-time">10:24</div>
+        <div class="j-content">在这里记录你看到的风景与感受…</div>
+        <span class="j-loc">旅途中</span>
+      </div>
+      <div class="j-entry placeholder">
+        <div class="j-time">afternoon</div>
+        <div class="j-content">每一段记忆都值得被收藏</div>
+        <span class="j-loc">某个角落</span>
+      </div>
+    `;
+    return;
+  }
+  tl.innerHTML = STATE.journal.map(e => `
+    <div class="j-entry" data-id="${e.id}" tabindex="0">
+      <div class="j-time">${escape(e.time)}</div>
+      <div class="j-content">${escape(e.content)}</div>
+      <span class="j-loc">${escape(e.location)}</span>
+      <button class="delete-journal-btn" title="删除日志" onclick="deleteJournal(${e.id})">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+    </div>
+  `).join('');
+}
+
+async function deleteJournal(id) {
+  if (confirm('确定删除该日志？')) {
+    const idx = STATE.journal.findIndex(e => e.id === id);
+    if (idx !== -1) {
+      const deletedEntry = STATE.journal[idx];
+      // 乐观更新
+      STATE.journal.splice(idx, 1);
+      persistJournal();
+      renderJournal();
+      
+      // 自动聚焦到上一条
+      const tl = document.getElementById('timeline');
+      const entries = tl.querySelectorAll('.j-entry');
+      if (entries.length > 0) {
+        const focusIdx = Math.max(0, idx - 1);
+        if (entries[focusIdx]) entries[focusIdx].focus();
+      }
+
+      try {
+        // 调用 DELETE 接口
+        const response = await fetch(`/api/logs/${id}`, { method: 'DELETE' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        showToast('已删除日志');
+      } catch (err) {
+        console.warn('Failed to delete journal on server:', err);
+        // 回滚 UI
+        STATE.journal.splice(idx, 0, deletedEntry);
+        persistJournal();
+        renderJournal();
+        showToast('删除失败，已恢复该日志');
+      }
+    }
+  }
+}
+
+/* Mobile tabs */
+function initMobileTabs() {
+  document.querySelectorAll('#mobileTabs li').forEach(li => {
+    li.addEventListener('click', () => {
+      document.querySelectorAll('#mobileTabs li').forEach(x => x.classList.remove('active'));
+      li.classList.add('active');
+      const tab = li.dataset.tab;
+      document.body.classList.remove('tab-trip', 'tab-chat', 'tab-journal');
+      document.body.classList.add('tab-' + tab);
+    });
+  });
+}
+
+/* Drawer */
+function initDrawer() {
+  const toggle = document.getElementById('drawerToggle');
+  const left = document.getElementById('leftCol');
+  const scrim = document.getElementById('scrim');
+  toggle.addEventListener('click', () => {
+    left.classList.toggle('open');
+    scrim.classList.toggle('show');
+  });
+  scrim.addEventListener('click', () => {
+    left.classList.remove('open');
+    scrim.classList.remove('show');
+  });
+}
+
+/* Mobile Map Toggle */
+function toggleMobileMap() {
+  const mapWrap = document.getElementById('mapWrap');
+  const toggleBtn = document.getElementById('mobileMapToggleBtn');
+  if (!mapWrap || !toggleBtn) return;
+  
+  if (mapWrap.classList.contains('collapsed')) {
+    mapWrap.classList.remove('collapsed');
+    mapWrap.style.height = '40vh';
+    toggleBtn.textContent = '收起地图';
+    sessionStorage.setItem('mobileMapCollapsed', 'false');
+    if (window.mapInstance) {
+      setTimeout(() => window.mapInstance.invalidateSize(), 300);
+    }
+  } else {
+    mapWrap.classList.add('collapsed');
+    mapWrap.style.height = '0';
+    toggleBtn.textContent = '查看地图';
+    sessionStorage.setItem('mobileMapCollapsed', 'true');
+  }
+}
+
+/* Toast */
+function showToast(text) {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = text;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3100);
+}
+
+function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+function escape(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* Map Coordinate Fallback */
+const geocodeCache = new Map(); // key: place name, value: { lat, lng, time }
+const DEFAULT_COORDS = { lat: 39.9042, lng: 116.4074 }; // Beijing
+
+function isValidCoord(lat, lng) {
+  return lat != null && lng != null && !isNaN(lat) && !isNaN(lng) &&
+         lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
+
+async function fallbackCoordinates(itinerary) {
+  const promises = [];
+  itinerary.days.forEach(day => {
+    day.places.forEach(place => {
+      if (!isValidCoord(place.lat, place.lng)) {
+        promises.push(resolveCoordinate(place));
+      }
+    });
+  });
+  await Promise.all(promises);
+}
+
+async function resolveCoordinate(place) {
+  const now = Date.now();
+  const cached = geocodeCache.get(place.name);
+  if (cached && (now - cached.time < 5 * 60 * 1000)) {
+    place.lat = cached.lat;
+    place.lng = cached.lng;
+    return;
+  }
+
+  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(place.name)}&format=jsonv2&limit=1&addressdetails=0`;
+  
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
+    
+    const res = await fetch(url, { 
+      signal: controller.signal,
+      headers: { 'User-Agent': 'VoyageAI/2.0' } // Nominatim requires UA
+    });
+    clearTimeout(timeoutId);
+    
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    
+    const data = await res.json();
+    if (data && data.length > 0) {
+      const lat = parseFloat(data[0].lat);
+      const lng = parseFloat(data[0].lon);
+      place.lat = lat;
+      place.lng = lng;
+      geocodeCache.set(place.name, { lat, lng, time: now });
+    } else {
+      console.warn(`[Fallback] No coordinates found for "${place.name}". Using default.`);
+      place.lat = DEFAULT_COORDS.lat;
+      place.lng = DEFAULT_COORDS.lng;
+    }
+  } catch (err) {
+    console.warn(`[Fallback] Error resolving "${place.name}":`, err.message);
+    // 模拟上报监控
+    if (window.reportError) window.reportError(err);
+    place.lat = DEFAULT_COORDS.lat;
+    place.lng = DEFAULT_COORDS.lng;
+  }
+}
+
+async function callZhipuPlanner(state, isRegenerate = false) {
+  const url = `https://open.bigmodel.cn/api/paas/v4/chat/completions`;
+
+  let prompt = `请作为一名专业的旅行规划师，为我生成一份行程。
+目的地：${state.destination}
+出发日期：${state.date}
+天数：${state.days}天
+人数：${state.people}人
+预算：${state.budget}
+旅行风格：${Array.from(state.styles).join('、')}
+
+请返回一段纯JSON数据（不要带 markdown 代码块标记，不要包含其他解释文本），结构必须与以下一致：
+{
+  "destination": "目的地中文名",
+  "destinationEn": "目的地英文名",
+  "nights": 住几晚(数字),
+  "subtitle": "一句英文的唯美行程副标题",
+  "days": [
+    {
+      "theme": "单日中文主题（如：抵达，老东京风情）",
+      "themeEn": "单日英文主题",
+      "date": "日期与星期（如：5月12日 · 周一）",
+      "transport": "当日主要交通方式（如：京成 Skyliner · 41 分钟）",
+      "icon": "一个emoji（如：✈、◐、⌘、⛩）",
+      "places": [
+        {
+          "name": "地点名称",
+          "lat": 纬度(浮点数，如35.6895),
+          "lng": 经度(浮点数，如139.6917),
+          "reason": "推荐理由（1-2句话）",
+          "dur": "建议停留时长（如：90 min、2 hr）",
+          "tip": "游玩小贴士（如：避开高峰期的建议等）",
+          "detail": {
+            "openHours": "开放时间(含特殊日期)",
+            "ticket": "门票价格及优惠政策",
+            "transport": "最近交通枢纽及步行时间",
+            "photoSpot": "专业拍照点位推荐",
+            "notice": "游客注意事项",
+            "nearbyFood": "周边特色餐饮推荐"
+          }
+        }
+      ]
+    }
+  ]
+}
+注意：每天的 places 建议包含 2-4 个地点。`;
+
+  if (isRegenerate && state.currentItinerary) {
+    const previousPois = state.currentItinerary.days.flatMap(d => d.places.map(p => p.name)).join('、');
+    prompt += `\n\n【重要指令】这是一次重新生成请求(regenerate=true)。请与上次结果有所不同，侧重另一种风格，避免重复景点与动线。
+上次包含的景点有：${previousPois}。请利用同义词替换、区域重排或主题切换（文化/美食/购物/自然）等策略生成全新行程。`;
+  }
+
+  const payload = {
+    model: "glm-4-flash", // 使用智谱最新的低成本高并发模型，您也可以根据需要改成 glm-4 等
+    messages: [
+      {
+        role: "user",
+        content: prompt
+      }
+    ],
+    temperature: 0.7,
+    stream: false
+  };
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${state.apiKey}`
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.error?.message || 'API 请求失败');
+  }
+
+  const data = await response.json();
+  let text = data.choices[0].message.content;
+  
+  // 移除可能包含的 markdown 代码块标记
+  text = text.replace(/^```json/m, '').replace(/^```/m, '').trim();
+  if (text.startsWith('```')) {
+    text = text.substring(3).trim();
+  }
+  if (text.endsWith('```')) {
+    text = text.substring(0, text.length - 3).trim();
+  }
+
+  return JSON.parse(text);
+}
+
+function desensitize(text) {
+  let res = text.replace(/1[3-9]\d{9}/g, '1***'); // 手机号
+  res = res.replace(/[1-9]\d{5}(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[1-2]\d|3[0-1])\d{3}[\dXx]/ig, 'ID***'); // 身份证
+  return res;
+}
+
+// --- Currency Converter Logic ---
+// --- Layout Resizing Logic ---
+const clamp = (min, max, value) => Math.min(max, Math.max(min, value));
+
+function invalidateLayoutMap() {
+  const activeMap = mapInstance || window.mapInstance;
+  if (activeMap && typeof activeMap.invalidateSize === 'function') {
+    requestAnimationFrame(() => activeMap.invalidateSize());
+  }
+}
+
+const makeResizer = (resizer, target, prop, min, max, axis, direction = 1, onResize) => {
+  if (!resizer || !target) return;
+
+  resizer.addEventListener('mousedown', e => {
+    if (window.innerWidth < 768) return;
+    e.preventDefault();
+
+    const startPos = axis === 'x' ? e.clientX : e.clientY;
+    const startSize = axis === 'x' ? target.offsetWidth : target.offsetHeight;
+
+    const onMove = e => {
+      const pointer = axis === 'x' ? e.clientX : e.clientY;
+      const delta = (pointer - startPos) * direction;
+      const newSize = clamp(min, max, startSize + delta);
+      document.documentElement.style.setProperty(prop, newSize + 'px');
+      if (prop === '--map-h') invalidateLayoutMap();
+      if (onResize) onResize(newSize);
+    };
+
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+      resizer.classList.remove('dragging');
+      if (prop === '--map-h') invalidateLayoutMap();
+    };
+
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = axis === 'x' ? 'col-resize' : 'row-resize';
+    resizer.classList.add('dragging');
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+};
+
+function makePairResizer(resizer, first, second, firstProp, secondProp) {
+  if (!resizer || !first || !second) return;
+
+  resizer.addEventListener('mousedown', e => {
+    if (window.innerWidth < 768) return;
+    e.preventDefault();
+
+    const startY = e.clientY;
+    const startFirst = first.offsetHeight;
+    const startSecond = second.offsetHeight;
+    const total = startFirst + startSecond;
+
+    const onMove = e => {
+      const delta = e.clientY - startY;
+      const nextFirst = clamp(100, total - 100, startFirst + delta);
+      const nextSecond = total - nextFirst;
+      document.documentElement.style.setProperty(firstProp, nextFirst + 'px');
+      document.documentElement.style.setProperty(secondProp, nextSecond + 'px');
+    };
+
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+      resizer.classList.remove('dragging');
+    };
+
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'row-resize';
+    resizer.classList.add('dragging');
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+}
+
+function initPanelResizing() {
+  makeResizer(
+    document.getElementById('leftResizer'),
+    document.getElementById('leftCol'),
+    '--left-w',
+    220,
+    400,
+    'x'
+  );
+
+  makeResizer(
+    document.getElementById('rightResizer'),
+    document.getElementById('rightCol'),
+    '--right-w',
+    280,
+    520,
+    'x',
+    -1
+  );
+
+  makePairResizer(
+    document.getElementById('chatCostResizer'),
+    document.getElementById('chatPanel'),
+    document.getElementById('costEstimateSection'),
+    '--chat-h',
+    '--cost-h'
+  );
+
+  makePairResizer(
+    document.getElementById('costJournalResizer'),
+    document.getElementById('costEstimateSection'),
+    document.getElementById('journalPanel'),
+    '--cost-h',
+    '--journal-h'
+  );
+}
+
+function initMapResizer() {
+  const mapWrap = document.getElementById('mapWrap');
+  if (mapWrap && window.innerWidth > 768) {
+    mapWrap.style.height = '';
+  }
+  makeResizer(
+    document.getElementById('mapResizer'),
+    mapWrap,
+    '--map-h',
+    120,
+    480,
+    'y',
+    1,
+    invalidateLayoutMap
+  );
+}
+
+document.addEventListener('DOMContentLoaded', initPanelResizing);
+
+
+
+async function callZhipuDestOverview(state) {
+  const url = `https://open.bigmodel.cn/api/paas/v4/chat/completions`;
+  const month = state.date ? new Date(state.date).getMonth() + 1 + '月' : '当前月份';
+  const prompt = `请为旅行规划应用生成目的地概览信息。
+目的地：${state.destination}
+旅行时间：${month}
+
+请返回一段纯JSON数据（不要带 markdown 代码块标记，不要包含其他解释文本），结构必须与以下一致，所有字段值不得超过20字符：
+{
+  "name": "目的地名称(中日或中英双语)",
+  "timezone": "时区(含与北京时间对比)",
+  "currency": "货币类型",
+  "climate": "${month}气候特征(如: 15-22℃ 晴)",
+  "language": "官方语言及常用词汇",
+  "socket": "电源插座规格",
+  "emergency": "紧急联系电话",
+  "visa": "中国公民签证要求"
+}
+`;
+
+  const payload = {
+    model: "glm-4-flash",
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0.5,
+    stream: false
+  };
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.apiKey}` },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) throw new Error('API 请求失败');
+  const data = await response.json();
+  let text = data.choices[0].message.content;
+  text = text.replace(/^```json/m, '').replace(/^```/m, '').trim();
+  if (text.startsWith('```')) text = text.substring(3).trim();
+  if (text.endsWith('```')) text = text.substring(0, text.length - 3).trim();
+  return JSON.parse(text);
+}
+
+function renderDestOverview(data) {
+  const container = document.getElementById('destOverviewContainer');
+  if (!container) return;
+  container.innerHTML = `
+    <div class="dest-overview">
+      <div class="dest-overview-title">
+        <span>🌍 ${escape(data.name)}</span>
+      </div>
+      <div class="dest-overview-item"><span class="dest-overview-label">时区信息</span><span class="dest-overview-value">🕒 ${escape(data.timezone)}</span></div>
+      <div class="dest-overview-item"><span class="dest-overview-label">货币类型</span><span class="dest-overview-value">💴 ${escape(data.currency)}</span></div>
+      <div class="dest-overview-item"><span class="dest-overview-label">气候特征</span><span class="dest-overview-value">⛅ ${escape(data.climate)}</span></div>
+      <div class="dest-overview-item"><span class="dest-overview-label">语言及用语</span><span class="dest-overview-value">🗣️ ${escape(data.language)}</span></div>
+      <div class="dest-overview-item"><span class="dest-overview-label">电源规格</span><span class="dest-overview-value">🔌 ${escape(data.socket)}</span></div>
+      <div class="dest-overview-item"><span class="dest-overview-label">紧急电话</span><span class="dest-overview-value">📞 ${escape(data.emergency)}</span></div>
+      <div class="dest-overview-item"><span class="dest-overview-label">签证要求</span><span class="dest-overview-value">🛂 ${escape(data.visa)}</span></div>
+    </div>
+  `;
+}
+
+async function loadDestOverview() {
+  if (!FEATURE_FLAGS.enableDestOverview) {
+    return;
+  }
+  const container = document.getElementById('destOverviewContainer');
+  if (container) container.innerHTML = `<div style="text-align: center; color: var(--ink-3); font-size: 12px; margin-bottom: 24px;">加载目的地概览中...</div>`;
+  try {
+    const data = await callZhipuDestOverview(STATE);
+    trackEvent('DestOverview_Loaded', { destination: STATE.destination });
+    renderDestOverview(data);
+  } catch (err) {
+    console.error('Dest overview error:', err);
+    if (container) container.innerHTML = `<div style="text-align: center; color: var(--error); font-size: 12px; margin-bottom: 24px;">目的地概览加载失败</div>`;
+  }
+}
+
+async function callZhipuCostEstimate(state) {
+  const url = `https://open.bigmodel.cn/api/paas/v4/chat/completions`;
+
+  const prompt = `请作为一名专业的旅行精算师，为以下行程提供智能费用预估。
+目的地：${state.destination}
+天数：${state.days}天
+人数：${state.people}人
+预算档位：${state.budget}（如经济/舒适/豪华）
+旅行风格：${Array.from(state.styles).join('、')}
+
+请基于当前的市场行情（包括目的地的物价水平、机票均价、住宿及餐饮标准），给出一个合理的预估费用区间。
+要求准确率尽量控制在±20%误差范围内。所有预估费用请统一折算并使用人民币（CNY）作为单位展示。
+
+请返回一段纯JSON数据（不要带 markdown 代码块标记，不要包含其他解释文本），结构必须与以下一致：
+{
+  "currency": "主要货币符号（如 ￥）",
+  "currencyName": "主要货币名称（如 CNY）",
+  "items": [
+    {
+      "icon": "✈️",
+      "name": "国际机票/交通",
+      "min": 2000,
+      "max": 4000
+    },
+    {
+      "icon": "🏨",
+      "name": "住宿",
+      "min": 1500,
+      "max": 3000
+    },
+    {
+      "icon": "🍽️",
+      "name": "餐饮",
+      "min": 1000,
+      "max": 2000
+    },
+    {
+      "icon": "🎟️",
+      "name": "景点门票",
+      "min": 300,
+      "max": 800
+    },
+    {
+      "icon": "🚌",
+      "name": "市内交通",
+      "min": 200,
+      "max": 500
+    }
+  ],
+  "totalMin": 5000,
+  "totalMax": 10300
+}
+`;
+
+  const payload = {
+    model: "glm-4-flash",
+    messages: [
+      {
+        role: "user",
+        content: prompt
+      }
+    ],
+    temperature: 0.6,
+    stream: false
+  };
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${state.apiKey}`
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.error?.message || 'API 请求失败');
+  }
+
+  const data = await response.json();
+  let text = data.choices[0].message.content;
+  
+  text = text.replace(/^```json/m, '').replace(/^```/m, '').trim();
+  if (text.startsWith('```')) {
+    text = text.substring(3).trim();
+  }
+  if (text.endsWith('```')) {
+    text = text.substring(0, text.length - 3).trim();
+  }
+
+  return JSON.parse(text);
+}
+
+function renderCostEstimate(data) {
+  const section = document.getElementById('costEstimateSection');
+  const summary = document.getElementById('costSummary');
+  const itemsContainer = document.getElementById('costItems');
+  const totalContainer = document.getElementById('costTotal');
+  const btn = document.getElementById('refreshCostBtn');
+
+  summary.innerHTML = `${STATE.people}人 · ${STATE.days}天 · ${escape(STATE.destination)} · ${escape(STATE.budget)}`;
+
+  itemsContainer.innerHTML = data.items.map(item => `
+    <div class="cost-item">
+      <div class="cost-item-name">${escape(item.icon)} ${escape(item.name)}</div>
+      <div class="cost-item-val">${escape(data.currency)}${item.min} - ${item.max}</div>
+    </div>
+  `).join('');
+
+  totalContainer.innerHTML = `
+    <span>合计预估区间</span>
+    <span style="color: var(--accent);">${escape(data.currency)}${data.totalMin} - ${data.totalMax}</span>
+  `;
+
+  section.style.display = '';
+  if (btn) btn.disabled = false;
+}
+
+async function refreshCostEstimate() {
+  const btn = document.getElementById('refreshCostBtn');
+  if (btn) btn.disabled = true;
+  const itemsContainer = document.getElementById('costItems');
+  itemsContainer.innerHTML = '<div class="map-loading" style="display:flex;position:relative;background:transparent;color:var(--ink-2);height:60px;">计算中...</div>';
+  document.getElementById('costTotal').innerHTML = '';
+  document.getElementById('costSummary').innerHTML = '正在拉取最新预估数据...';
+
+  try {
+    const costData = await callZhipuCostEstimate(STATE);
+    renderCostEstimate(costData);
+  } catch (error) {
+    console.error('Cost estimate error:', error);
+    document.getElementById('costSummary').innerHTML = '预估获取失败，请重试。';
+    itemsContainer.innerHTML = '';
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function callZhipuChat(userText, state) {
+  if (!state.apiKey) throw new Error('开发者未配置 API Key');
+  const url = `https://open.bigmodel.cn/api/paas/v4/chat/completions`;
+  
+  const systemPrompt = `你是一个名为 Voyage 的 AI 旅伴。用户正在计划去 ${state.destination} 的旅行。
+预算：${state.budget}，人数：${state.people}，偏好：${Array.from(state.styles).join('、')}。
+请用自然、亲切的语气回答，提供有用的旅行建议，回答尽量简短，字数控制在 150 字左右。`;
+
+  const safeText = desensitize(userText);
+  
+  state.chatHistory.push({
+    role: 'user',
+    content: safeText,
+    timestamp: Date.now()
+  });
+
+  // 控制上下文 Token 数量 (假设 4k token 约 6000 字符)
+  let currentLength = 0;
+  let validHistory = [];
+  for (let i = state.chatHistory.length - 1; i >= 0; i--) {
+    const msg = state.chatHistory[i];
+    if (currentLength + msg.content.length > 6000) break;
+    validHistory.unshift(msg);
+    currentLength += msg.content.length;
+  }
+  state.chatHistory = validHistory;
+
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    ...state.chatHistory.map(m => ({ role: m.role, content: m.content }))
+  ];
+
+  const payload = {
+    model: "glm-4-flash",
+    messages: messages,
+    temperature: 0.7,
+    stream: false
+  };
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${state.apiKey}`
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.error?.message || 'API 请求失败');
+  }
+
+  const data = await response.json();
+  const reply = data.choices[0].message.content;
+  
+  state.chatHistory.push({
+    role: 'assistant',
+    content: reply,
+    timestamp: Date.now()
+  });
+
+  return reply;
+}
+/* Edit Place Modal */
+let editPlaceContext = null;
+
+function openEditPlaceModal(dayIdx, placeIdx) {
+  if (!STATE.currentItinerary) return;
+  const place = STATE.currentItinerary.days[dayIdx].places[placeIdx];
+  editPlaceContext = { dayIdx, placeIdx };
+  
+  document.getElementById('editPlaceName').value = place.name;
+  
+  let durHours = 1;
+  const durStr = String(place.dur).toLowerCase();
+  const num = parseFloat(durStr);
+  if (!isNaN(num)) {
+    if (durStr.includes('min')) {
+      durHours = Math.round(num / 60);
+    } else {
+      durHours = Math.round(num);
+    }
+  }
+  if (durHours <= 0) durHours = 1;
+  
+  document.getElementById('editPlaceDur').value = durHours;
+  
+  const modal = document.getElementById('editPlaceModal');
+  modal.style.display = 'flex';
+  setTimeout(() => modal.classList.add('show'), 10);
+}
+
+function closeEditPlaceModal() {
+  const modal = document.getElementById('editPlaceModal');
+  modal.classList.remove('show');
+  setTimeout(() => {
+    modal.style.display = 'none';
+    editPlaceContext = null;
+  }, 300); // match transition dur
+}
+
+function saveEditPlace() {
+  if (!editPlaceContext || !STATE.currentItinerary) return;
+  
+  const nameInput = document.getElementById('editPlaceName').value.trim();
+  const durInput = parseFloat(document.getElementById('editPlaceDur').value);
+  
+  if (!nameInput) {
+    showToast('地点名称不能为空');
+    return;
+  }
+  if (nameInput.length > 50) {
+    showToast('地点名称不能超过 50 个字符');
+    return;
+  }
+  if (isNaN(durInput) || durInput <= 0 || durInput > 168 || !Number.isInteger(durInput)) {
+    showToast('停留时间必须为 1–168 的正整数');
+    return;
+  }
+  
+  const place = STATE.currentItinerary.days[editPlaceContext.dayIdx].places[editPlaceContext.placeIdx];
+  place.name = nameInput;
+  place.dur = `${durInput} hr`;
+  
+  closeEditPlaceModal();
+  renderItinerary(STATE.currentItinerary);
+  showToast('更新成功');
+}
+
+/* Share and PDF Export */
+function openSharePanel() {
+  const modal = document.getElementById('shareModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeSharePanel() {
+  const modal = document.getElementById('shareModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function fallbackCopyTextToClipboard(text, btn) {
+  const textArea = document.createElement("textarea");
+  textArea.value = text;
+  textArea.style.top = "0";
+  textArea.style.left = "0";
+  textArea.style.position = "fixed";
+  document.body.appendChild(textArea);
+  textArea.focus();
+  textArea.select();
+  try {
+    const successful = document.execCommand('copy');
+    if (successful) {
+      showToast('已复制链接及摘要，可粘贴到微信');
+    } else {
+      if (btn) {
+        btn.style.opacity = '0.5';
+        btn.style.cursor = 'not-allowed';
+      }
+      showToast('复制失败，浏览器不支持');
+    }
+  } catch (err) {
+    if (btn) {
+      btn.style.opacity = '0.5';
+      btn.style.cursor = 'not-allowed';
+    }
+    showToast('复制失败，浏览器不支持');
+  }
+  document.body.removeChild(textArea);
+  closeSharePanel();
+}
+
+function shareTo(channel, btn) {
+  const days = STATE.currentItinerary ? STATE.currentItinerary.days.length : 1;
+  const title = `我的 ${days} 天${STATE.destination || ''}行程 | XX旅行`;
+  const url = 'https://trip.xx.com/share/abc123';
+  
+  try {
+    if (channel === 'wechat') {
+      const textToCopy = `${title}\n${url}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(textToCopy).then(() => {
+          showToast('已复制链接及摘要，可粘贴到微信');
+          closeSharePanel();
+        }).catch(err => {
+          fallbackCopyTextToClipboard(textToCopy, btn);
+        });
+      } else {
+        fallbackCopyTextToClipboard(textToCopy, btn);
+      }
+    } else if (channel === 'weibo') {
+      const weiboUrl = `http://service.weibo.com/share/share.php?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title)}`;
+      window.open(weiboUrl, '_blank');
+    } else if (channel === 'email') {
+      const body = `来看看我的旅行计划：\n${url}`;
+      window.location.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+    } else if (channel === 'copy') {
+      navigator.clipboard.writeText(`${title} - ${url}`).then(() => {
+        showToast('分享链接已复制到剪贴板');
+      }).catch(err => {
+        console.error('复制失败:', err);
+        showToast('复制失败，请重试');
+      });
+    }
+  } catch (err) {
+    console.error('分享失败:', err);
+    showToast('分享组件调用失败');
+  }
+  closeSharePanel();
+}
+
+async function exportToPDF() {
+  const btn = document.getElementById('exportBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '导出中...';
+  }
+  showToast('正在生成 PDF，这可能需要几秒钟...');
+  
+  try {
+    // Hide buttons and map before export
+    const shareBtn = document.getElementById('shareBtn');
+    if (shareBtn) shareBtn.style.display = 'none';
+    if (btn) btn.style.display = 'none';
+    
+    const mapWrap = document.getElementById('mapWrap');
+    const originalMapDisplay = mapWrap ? mapWrap.style.display : '';
+    if (mapWrap) mapWrap.style.display = 'none';
+
+    const element = document.getElementById('centerContent');
+    const canvas = await html2canvas(element, { 
+      scale: 2, 
+      useCORS: true,
+      backgroundColor: '#f5f1ea', // match --paper
+      ignoreElements: (el) => el.id === 'mapWrap' || el.id === 'mobileMapToggleBtn' || el.classList.contains('map-container') || el.id === 'map'
+    });
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+    
+    // Restore buttons and map
+    if (shareBtn) shareBtn.style.display = '';
+    if (btn) btn.style.display = '';
+    if (mapWrap) mapWrap.style.display = originalMapDisplay;
+
+    const pdf = new jspdf.jsPDF('p', 'mm', 'a4');
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+    
+    let heightLeft = pdfHeight;
+    let position = 0;
+    
+    pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+    heightLeft -= pdf.internal.pageSize.getHeight();
+    
+    while (heightLeft > 0) {
+      position = heightLeft - pdfHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+      heightLeft -= pdf.internal.pageSize.getHeight();
+    }
+    
+    // Append pure text version
+    if (STATE.currentItinerary && STATE.currentItinerary.days) {
+      pdf.addPage();
+      pdf.setFontSize(16);
+      pdf.setTextColor(0, 0, 0);
+      let textPos = 20;
+      pdf.text("行程纯文本备用版", 10, textPos);
+      textPos += 10;
+      
+      pdf.setFontSize(12);
+      STATE.currentItinerary.days.forEach(day => {
+        if (textPos > 280) { pdf.addPage(); textPos = 20; }
+        pdf.setFont("helvetica", "bold");
+        pdf.text(`Day ${day.day} - ${day.theme || ''}`, 10, textPos);
+        textPos += 8;
+        
+        pdf.setFont("helvetica", "normal");
+        day.places.forEach(place => {
+          if (textPos > 280) { pdf.addPage(); textPos = 20; }
+          const text = `- ${place.time}: ${place.name} (${place.duration || 'N/A'})`;
+          const lines = pdf.splitTextToSize(text, 190);
+          pdf.text(lines, 15, textPos);
+          textPos += (7 * lines.length);
+        });
+        textPos += 5;
+      });
+    }
+    
+    pdf.save(`Voyage_Itinerary_${STATE.destination}.pdf`);
+    showToast('PDF 导出成功！');
+  } catch (err) {
+    console.error('PDF 导出失败:', err);
+    showToast('导出失败，请重试');
+    // Ensure buttons are restored
+    const shareBtn = document.getElementById('shareBtn');
+    if (shareBtn) shareBtn.style.display = '';
+    const btnToRestore = document.getElementById('exportBtn');
+    if (btnToRestore) btnToRestore.style.display = '';
+    const mapWrap = document.getElementById('mapWrap');
+    if (mapWrap) mapWrap.style.display = '';
+  } finally {
+    const btnFinal = document.getElementById('exportBtn');
+    if (btnFinal) {
+      btnFinal.disabled = false;
+      btnFinal.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>导出 PDF`;
+    }
+  }
+}
+</script>
+</body>
+</html>
